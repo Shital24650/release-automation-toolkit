@@ -29,40 +29,66 @@ function Invoke-ReleaseHealthCheck {
     $results = @()
 
     try {
-        # ConvertFrom-Json turns the shared JSON file into PowerShell objects.
+        # Parse and validate every entry before making the first HTTP request.
         $services = Get-Content -Raw -Path $ConfigPath -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
         if ($null -eq $services -or @($services).Count -eq 0) { throw "Configuration contains no services." }
-        $results = @($services | ForEach-Object {
-            $service = $_
 
-            # Keep older, minimal entries working with the documented defaults.
+        $validatedServices = @()
+        $index = 0
+        foreach ($service in @($services)) {
+            $index++
+            if ($null -eq $service) { throw "Service #$index must be a JSON object." }
+
+            $nameProperty = $service.PSObject.Properties["name"]
+            if ($null -eq $nameProperty -or $nameProperty.Value -isnot [string] -or [string]::IsNullOrWhiteSpace($nameProperty.Value)) {
+                throw "Service #$index is missing required field 'name'"
+            }
+
+            $urlProperty = $service.PSObject.Properties["url"]
+            if ($null -eq $urlProperty -or $urlProperty.Value -isnot [string] -or [string]::IsNullOrWhiteSpace($urlProperty.Value)) {
+                throw "Service #$index is missing required field 'url'"
+            }
+
             $timeoutSeconds = 5
             $timeoutProperty = $service.PSObject.Properties["timeoutSeconds"]
             if ($null -ne $timeoutProperty) { $timeoutSeconds = [int]$timeoutProperty.Value }
             if ($timeoutSeconds -le 0) {
-                throw "timeoutSeconds must be greater than zero for service '$($service.name)'."
+                throw "timeoutSeconds must be greater than zero for service '$($nameProperty.Value)'."
             }
 
             $expectedStatus = 200
             $statusProperty = $service.PSObject.Properties["expectedStatus"]
             if ($null -ne $statusProperty) { $expectedStatus = [int]$statusProperty.Value }
 
+            $validatedServices += [PSCustomObject]@{
+                name = $nameProperty.Value
+                url = $urlProperty.Value
+                timeoutSeconds = $timeoutSeconds
+                expectedStatus = $expectedStatus
+            }
+        }
+
+        $results = @($validatedServices | ForEach-Object {
+            $service = $_
             $watch = [System.Diagnostics.Stopwatch]::StartNew()
             $actualStatus = $null
             $errorMessage = ""
             try {
-                # SkipHttpErrorCheck preserves HTTP 500 so it can be compared with expectedStatus.
-                $response = Invoke-WebRequest -Uri $service.url -Method Get -TimeoutSec $timeoutSeconds -SkipHttpErrorCheck -ErrorAction Stop
+                # SkipHttpErrorCheck preserves HTTP 500 for comparison with expectedStatus.
+                $response = Invoke-WebRequest -Uri $service.url -Method Get -TimeoutSec $service.timeoutSeconds -SkipHttpErrorCheck -ErrorAction Stop
                 $actualStatus = [int]$response.StatusCode
             }
             catch { $errorMessage = $_.Exception.Message }
             finally { $watch.Stop() }
-            $passed = ($null -ne $actualStatus -and $actualStatus -eq $expectedStatus -and [string]::IsNullOrWhiteSpace($errorMessage))
-            if ($null -ne $actualStatus -and $actualStatus -ne $expectedStatus) { $errorMessage = "Expected HTTP $expectedStatus, received HTTP $actualStatus." }
+
+            $passed = ($null -ne $actualStatus -and $actualStatus -eq $service.expectedStatus -and [string]::IsNullOrWhiteSpace($errorMessage))
+            if ($null -ne $actualStatus -and $actualStatus -ne $service.expectedStatus) {
+                $errorMessage = "Expected HTTP $($service.expectedStatus), received HTTP $actualStatus."
+            }
             [PSCustomObject]@{
-                name = [string]$service.name
-                url = [string]$service.url
-                expected_status = $expectedStatus
+                name = $service.name
+                url = $service.url
+                expected_status = $service.expectedStatus
                 actual_status = $actualStatus
                 response_time_ms = [math]::Round($watch.Elapsed.TotalMilliseconds, 2)
                 passed = $passed

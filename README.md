@@ -50,7 +50,7 @@ The sample file contains four entries:
 | example-homepage | https://example.com | 200 | Public homepage |
 | invalid-host | https://this-host-does-not-exist.invalid/health | 200 | DNS/connection failure |
 
-Each entry must include `name` and `url`. If omitted, `expectedStatus` defaults to `200` and `timeoutSeconds` defaults to `5`. A timeout of zero or less is rejected as a configuration error. Missing required fields and invalid configuration are reported as failed configuration results. The invalid domain is intentional and demonstrates a failed connection. Use only endpoints you are authorized to check.
+Each entry must include `name` and `url`; both values must be non-empty strings and cannot be null, empty, or whitespace-only. If omitted, `expectedStatus` defaults to `200` and `timeoutSeconds` defaults to `5`. A timeout of zero or less is rejected as a configuration error. Missing required fields and invalid configuration are reported as failed configuration results. The invalid domain is intentional and demonstrates a failed connection. Use only endpoints you are authorized to check.
 
 ## Requirements
 
