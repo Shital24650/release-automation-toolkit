@@ -55,3 +55,24 @@ def test_missing_config_does_not_crash(tmp_path):
     results, code = check_release.run_check(tmp_path / "missing.json", tmp_path / "reports")
     assert code == 1
     assert "Configuration error" in results[0].error
+
+
+def test_missing_service_name_reports_field_and_entry_number(tmp_path):
+    config = tmp_path / "services.json"
+    config.write_text(json.dumps([{"url": "https://unit.test"}]))
+
+    services, error = check_release.load_services(config)
+
+    assert services == []
+    assert error == "Configuration error: Service #1 is missing required field 'name'"
+
+
+def test_missing_optional_values_use_shared_defaults(tmp_path):
+    config = tmp_path / "services.json"
+    config.write_text(json.dumps([{"name": "minimal", "url": "https://unit.test"}]))
+
+    services, error = check_release.load_services(config)
+
+    assert error is None
+    assert services[0].expectedStatus == 200
+    assert services[0].timeoutSeconds == 5

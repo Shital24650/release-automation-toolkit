@@ -7,7 +7,7 @@ using System.Text.Json;
 namespace ReleaseCheck;
 
 // These records match the fields in services.json and the generated report.
-public record ServiceConfig(string Name, string Url, int ExpectedStatus = 200, int TimeoutSeconds = 5);
+public record ServiceConfig(string? Name, string? Url, int ExpectedStatus = 200, int TimeoutSeconds = 5);
 public record CheckResult(string Name, string Url, int ExpectedStatus, int? ActualStatus,
     double ResponseTimeMs, bool Passed, string Error);
 
@@ -31,6 +31,18 @@ public static class ReleaseChecker
             if (services is null || services.Count == 0)
                 throw new JsonException("Configuration contains no services.");
 
+            // Validate every entry before making any network request.
+            for (var index = 0; index < services.Count; index++)
+            {
+                var service = services[index];
+                if (service is null || string.IsNullOrWhiteSpace(service.Name))
+                    throw new JsonException($"Service #{index + 1} is missing required field 'name'.");
+                if (string.IsNullOrWhiteSpace(service.Url))
+                    throw new JsonException($"Service #{index + 1} is missing required field 'url'.");
+                if (service.TimeoutSeconds <= 0)
+                    throw new JsonException($"Service #{index + 1} must have timeoutSeconds greater than zero.");
+            }
+
             foreach (var service in services)
             {
                 var timer = Stopwatch.StartNew();
@@ -40,7 +52,7 @@ public static class ReleaseChecker
                 {
                     // A separate cancellation token enforces the timeout for this service.
                     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(service.TimeoutSeconds));
-                    using var request = new HttpRequestMessage(HttpMethod.Get, service.Url);
+                    using var request = new HttpRequestMessage(HttpMethod.Get, service.Url!);
                     using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
                     actualStatus = (int)response.StatusCode;
                 }
@@ -60,7 +72,7 @@ public static class ReleaseChecker
                 var passed = actualStatus == service.ExpectedStatus && string.IsNullOrEmpty(error);
                 if (actualStatus.HasValue && actualStatus.Value != service.ExpectedStatus)
                     error = $"Expected HTTP {service.ExpectedStatus}, received HTTP {actualStatus}.";
-                results.Add(new CheckResult(service.Name, service.Url, service.ExpectedStatus,
+                results.Add(new CheckResult(service.Name!, service.Url!, service.ExpectedStatus,
                     actualStatus, Math.Round(timer.Elapsed.TotalMilliseconds, 2), passed, error));
             }
         }
@@ -116,7 +128,12 @@ public static class ReleaseChecker
         return failedCount > 0 ? 1 : 0;
     }
 
-    private static string Csv(string value) => $"\"{value.Replace("\"", "\"\"")}\"";
+    // Null values are written as empty CSV fields instead of causing a second error.
+    private static string Csv(string? value)
+    {
+        var escaped = (value ?? string.Empty).Replace('"'.ToString(), new string('"', 2));
+        return '"' + escaped + '"';
+    }
 }
 
 public class Program
