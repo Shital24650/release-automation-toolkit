@@ -29,4 +29,24 @@ Describe "Invoke-ReleaseHealthCheck" {
         $code | Should -Be 1
         Test-Path (Join-Path $script:tempRoot "reports/report.json") | Should -BeTrue
     }
+    It "uses status 200 and timeout 5 when a service only has a name and URL" {
+        @{ name = "minimal"; url = "https://unit.test" } | ConvertTo-Json | Set-Content $script:config
+        Mock Invoke-WebRequest { [PSCustomObject]@{ StatusCode = 200 } }
+
+        $code = Invoke-ReleaseHealthCheck -ConfigPath $script:config -OutputDir (Join-Path $script:tempRoot "reports")
+
+        $code | Should -Be 0
+        Should -Invoke Invoke-WebRequest -Times 1 -ParameterFilter { $TimeoutSec -eq 5 }
+        $report = Get-Content (Join-Path $script:tempRoot "reports/report.json") -Raw | ConvertFrom-Json
+        $report.results[0].expected_status | Should -Be 200
+    }
+    It "treats a zero timeout as a configuration error" {
+        @{ name = "invalid"; url = "https://unit.test"; timeoutSeconds = 0 } | ConvertTo-Json | Set-Content $script:config
+
+        $code = Invoke-ReleaseHealthCheck -ConfigPath $script:config -OutputDir (Join-Path $script:tempRoot "reports")
+
+        $code | Should -Be 1
+        $report = Get-Content (Join-Path $script:tempRoot "reports/report.json") -Raw | ConvertFrom-Json
+        $report.results[0].name | Should -Be "configuration"
+    }
 }
