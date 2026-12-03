@@ -78,7 +78,6 @@ def check_service(service: ServiceConfig) -> CheckResult:
             status = response.status
     except HTTPError as exc:
         status = exc.code
-        error = f"HTTP error: {exc.code}"
     except (TimeoutError, URLError, OSError, ValueError) as exc:
         error = str(exc.reason if isinstance(exc, URLError) else exc)
     elapsed = round((time.perf_counter() - started) * 1000, 2)
