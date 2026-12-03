@@ -22,7 +22,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-powershell@v2
       - name: Install Pester
         shell: pwsh
         run: Install-Module Pester -Force -Scope CurrentUser
@@ -49,9 +48,9 @@ jobs:
       - name: Run the sample release gate
         shell: bash
         run: |
-          mkdir -p reports
+          mkdir -p reports logs
           set +e
-          docker run --rm -v "$PWD/reports:/app/reports" release-health-check
+          docker run --rm -v "$PWD/reports:/app/reports" -v "$PWD/logs:/app/logs" release-health-check
           code=$?
           set -e
           # The sample configuration intentionally contains failing endpoints.
@@ -65,5 +64,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: release-health-reports
-          path: reports/
+          path: |
+            reports/
+            logs/
           if-no-files-found: warn
