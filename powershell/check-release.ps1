@@ -10,6 +10,11 @@ Directory where report.json and report.csv are written.
 .EXAMPLE
 ./powershell/check-release.ps1 -ConfigPath ./services.json -OutputDir ./reports
 #>
+param(
+    [string]$ConfigPath = "services.json",
+    [string]$OutputDir = "reports"
+)
+
 function Invoke-ReleaseHealthCheck {
     [CmdletBinding()]
     param(
@@ -70,13 +75,13 @@ function Invoke-ReleaseHealthCheck {
         $line = "{0} name={1} passed={2} status={3} response_ms={4} error={5}" -f [DateTime]::UtcNow.ToString("o"), $_.name, $_.passed, $_.actual_status, $_.response_time_ms, $_.error
         Add-Content -Path $logPath -Value $line
     }
-    $results | Select-Object name, expected_status, actual_status, response_time_ms, passed | Format-Table -AutoSize
+    $results | Select-Object name, expected_status, actual_status, response_time_ms, passed | Format-Table -AutoSize | Out-Host
     Write-Host "Summary: $passedCount passed, $failedCount failed"
     Write-Host "Reports: $resolvedOutput/report.json and $resolvedOutput/report.csv"
     if ($failedCount -gt 0) { return 1 }
     return 0
 }
 if ($MyInvocation.InvocationName -ne '.') {
-    $exitCode = Invoke-ReleaseHealthCheck
+    $exitCode = Invoke-ReleaseHealthCheck -ConfigPath $ConfigPath -OutputDir $OutputDir
     exit $exitCode
 }
