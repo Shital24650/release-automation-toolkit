@@ -49,4 +49,50 @@ Describe "Invoke-ReleaseHealthCheck" {
         $report = Get-Content (Join-Path $script:tempRoot "reports/report.json") -Raw | ConvertFrom-Json
         $report.results[0].name | Should -Be "configuration"
     }
+
+    It "rejects a service with no name before making a request" {
+        @{ url = "https://unit.test" } | ConvertTo-Json | Set-Content $script:config
+        Mock Invoke-WebRequest { [PSCustomObject]@{ StatusCode = 200 } }
+
+        $code = Invoke-ReleaseHealthCheck -ConfigPath $script:config -OutputDir (Join-Path $script:tempRoot "reports")
+
+        $code | Should -Be 1
+        Should -Invoke Invoke-WebRequest -Times 0
+        $report = Get-Content (Join-Path $script:tempRoot "reports/report.json") -Raw | ConvertFrom-Json
+        $report.results[0].error | Should -BeLike "*Service #1 is missing required field 'name'*"
+    }
+    It "rejects a whitespace-only name before making a request" {
+        @{ name = "   "; url = "https://unit.test" } | ConvertTo-Json | Set-Content $script:config
+        Mock Invoke-WebRequest { [PSCustomObject]@{ StatusCode = 200 } }
+
+        $code = Invoke-ReleaseHealthCheck -ConfigPath $script:config -OutputDir (Join-Path $script:tempRoot "reports")
+
+        $code | Should -Be 1
+        Should -Invoke Invoke-WebRequest -Times 0
+        $report = Get-Content (Join-Path $script:tempRoot "reports/report.json") -Raw | ConvertFrom-Json
+        $report.results[0].error | Should -BeLike "*Service #1 is missing required field 'name'*"
+    }
+    It "rejects a service with no URL before making a request" {
+        @{ name = "unit" } | ConvertTo-Json | Set-Content $script:config
+        Mock Invoke-WebRequest { [PSCustomObject]@{ StatusCode = 200 } }
+
+        $code = Invoke-ReleaseHealthCheck -ConfigPath $script:config -OutputDir (Join-Path $script:tempRoot "reports")
+
+        $code | Should -Be 1
+        Should -Invoke Invoke-WebRequest -Times 0
+        $report = Get-Content (Join-Path $script:tempRoot "reports/report.json") -Raw | ConvertFrom-Json
+        $report.results[0].error | Should -BeLike "*Service #1 is missing required field 'url'*"
+    }
+    It "validates every entry before sending any request" {
+        @(
+            @{ name = "valid-first"; url = "https://unit.test" },
+            @{ name = "   "; url = "https://unit.test" }
+        ) | ConvertTo-Json | Set-Content $script:config
+        Mock Invoke-WebRequest { [PSCustomObject]@{ StatusCode = 200 } }
+
+        $code = Invoke-ReleaseHealthCheck -ConfigPath $script:config -OutputDir (Join-Path $script:tempRoot "reports")
+
+        $code | Should -Be 1
+        Should -Invoke Invoke-WebRequest -Times 0
+    }
 }
