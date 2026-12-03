@@ -129,7 +129,7 @@ public static class ReleaseChecker
     }
 
     // Null values are written as empty CSV fields instead of causing a second error.
-    private static string Csv(string? value) => $"\\"{(value ?? string.Empty).Replace("\\"", "\\"\\"")}\\"";
+    private static string Csv(string? value) => string.Concat("\\\"", (value ?? string.Empty).Replace("\\\"", "\\\"\\\""), "\\\"");
 }
 
 public class Program
