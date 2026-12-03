@@ -1,0 +1,52 @@
+using System.Net;
+using ReleaseCheck;
+using Xunit;
+
+public class FakeHandler(HttpStatusCode status) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        => Task.FromResult(new HttpResponseMessage(status));
+}
+
+public class ReleaseCheckerTests
+{
+    [Fact]
+    public async Task ExpectedStatusWritesReportsAndPasses()
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        Directory.CreateDirectory(root);
+        var config = Path.Combine(root, "services.json");
+        await File.WriteAllTextAsync(config, """[{"name":"demo","url":"https://unit.test","expectedStatus":200,"timeoutSeconds":2}]""");
+        using var client = new HttpClient(new FakeHandler(HttpStatusCode.OK));
+        var code = await ReleaseChecker.RunAsync(config, Path.Combine(root, "reports"), client);
+        Assert.Equal(0, code);
+        Assert.True(File.Exists(Path.Combine(root, "reports", "report.json")));
+        Assert.True(File.Exists(Path.Combine(root, "reports", "report.csv")));
+        Assert.True(File.Exists(Path.Combine(root, "logs", "release-check.log")));
+        Directory.Delete(root, true);
+    }
+
+    [Fact]
+    public async Task UnexpectedStatusFails()
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        Directory.CreateDirectory(root);
+        var config = Path.Combine(root, "services.json");
+        await File.WriteAllTextAsync(config, """[{"name":"demo","url":"https://unit.test","expectedStatus":200}]""");
+        using var client = new HttpClient(new FakeHandler(HttpStatusCode.InternalServerError));
+        var code = await ReleaseChecker.RunAsync(config, Path.Combine(root, "reports"), client);
+        Assert.Equal(1, code);
+        Directory.Delete(root, true);
+    }
+
+    [Fact]
+    public async Task MissingConfigurationReturnsFailureWithoutThrowing()
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        using var client = new HttpClient(new FakeHandler(HttpStatusCode.OK));
+        var code = await ReleaseChecker.RunAsync(Path.Combine(root, "missing.json"), Path.Combine(root, "reports"), client);
+        Assert.Equal(1, code);
+        Assert.True(File.Exists(Path.Combine(root, "reports", "report.json")));
+        Directory.Delete(root, true);
+    }
+}

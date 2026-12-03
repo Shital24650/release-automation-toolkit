@@ -1,0 +1,26 @@
+[
+  {
+    "name": "httpbin-healthy",
+    "url": "https://httpbin.org/status/200",
+    "expectedStatus": 200,
+    "timeoutSeconds": 5
+  },
+  {
+    "name": "httpbin-unhealthy",
+    "url": "https://httpbin.org/status/500",
+    "expectedStatus": 200,
+    "timeoutSeconds": 5
+  },
+  {
+    "name": "example-homepage",
+    "url": "https://example.com",
+    "expectedStatus": 200,
+    "timeoutSeconds": 8
+  },
+  {
+    "name": "invalid-host",
+    "url": "https://this-host-does-not-exist.invalid/health",
+    "expectedStatus": 200,
+    "timeoutSeconds": 3
+  }
+]
