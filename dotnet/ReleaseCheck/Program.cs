@@ -48,7 +48,7 @@ public static class ReleaseChecker
                 {
                     error = $"Request timed out after {service.TimeoutSeconds} seconds.";
                 }
-                catch (Exception ex) when (ex is HttpRequestException or UriFormatException or ArgumentException)
+                catch (Exception ex)
                 {
                     error = ex.Message;
                 }
