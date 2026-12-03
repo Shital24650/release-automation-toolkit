@@ -1,0 +1,25 @@
+# Build output
+bin/
+obj/
+dist/
+build/
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
+
+# Generated reports and logs
+reports/
+logs/
+*.log
+
+# Local IDE files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# OS files
+.DS_Store
+Thumbs.db
