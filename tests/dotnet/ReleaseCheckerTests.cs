@@ -49,4 +49,22 @@ public class ReleaseCheckerTests
         Assert.True(File.Exists(Path.Combine(root, "reports", "report.json")));
         Directory.Delete(root, true);
     }
+
+    [Fact]
+    public async Task MissingServiceNameIsAConfigurationFailure()
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        Directory.CreateDirectory(root);
+        var config = Path.Combine(root, "services.json");
+        await File.WriteAllTextAsync(config, """[{"url":"https://unit.test"}]""");
+        using var client = new HttpClient(new FakeHandler(HttpStatusCode.OK));
+
+        var code = await ReleaseChecker.RunAsync(config, Path.Combine(root, "reports"), client);
+
+        Assert.Equal(1, code);
+        var report = await File.ReadAllTextAsync(Path.Combine(root, "reports", "report.json"));
+        Assert.Contains("configuration", report);
+        Assert.Contains("Configuration error:", report);
+        Directory.Delete(root, true);
+    }
 }

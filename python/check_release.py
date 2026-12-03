@@ -47,9 +47,15 @@ def load_services(config_path: Path) -> tuple[list[ServiceConfig], str | None]:
         if not isinstance(raw, list):
             raise ValueError("The configuration must contain a JSON array.")
         services: list[ServiceConfig] = []
-        for item in raw:
+        for index, item in enumerate(raw, start=1):
             if not isinstance(item, dict):
-                raise ValueError("Each service entry must be a JSON object.")
+                raise ValueError(f"Service #{index} must be a JSON object.")
+
+            # Name and URL identify a service; report a useful location if either is absent.
+            for field in ("name", "url"):
+                if field not in item:
+                    raise ValueError(f"Service #{index} is missing required field '{field}'")
+
             service = ServiceConfig(
                 name=str(item["name"]),
                 url=str(item["url"]),
