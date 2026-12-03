@@ -76,3 +76,45 @@ def test_missing_optional_values_use_shared_defaults(tmp_path):
     assert error is None
     assert services[0].expectedStatus == 200
     assert services[0].timeoutSeconds == 5
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("name", None),
+        ("name", "   "),
+        ("url", None),
+        ("url", ""),
+    ],
+)
+def test_null_or_blank_required_fields_are_rejected(tmp_path, field, value):
+    config = tmp_path / "services.json"
+    entry = {"name": "demo", "url": "https://unit.test"}
+    entry[field] = value
+    config.write_text(json.dumps([entry]))
+
+    services, error = check_release.load_services(config)
+
+    assert services == []
+    assert error == f"Configuration error: Service #1 is missing required field '{field}'"
+
+
+def test_all_entries_are_validated_before_any_request(tmp_path, monkeypatch):
+    config = tmp_path / "services.json"
+    config.write_text(json.dumps([
+        {"name": "valid-first", "url": "https://unit.test"},
+        {"name": "blank-name", "url": "https://unit.test", "name": "   "},
+    ]))
+    requested = False
+
+    def unexpected_request(*args, **kwargs):
+        nonlocal requested
+        requested = True
+        raise AssertionError("No request should run for invalid configuration.")
+
+    monkeypatch.setattr(check_release, "urlopen", unexpected_request)
+    results, code = check_release.run_check(config, tmp_path / "reports")
+
+    assert code == 1
+    assert not requested
+    assert "Service #2 is missing required field 'name'" in results[0].error
