@@ -4,8 +4,13 @@ using Xunit;
 
 public class FakeHandler(HttpStatusCode status) : HttpMessageHandler
 {
+    public int RequestCount { get; private set; }
+
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
-        => Task.FromResult(new HttpResponseMessage(status));
+    {
+        RequestCount++;
+        return Task.FromResult(new HttpResponseMessage(status));
+    }
 }
 
 public class ReleaseCheckerTests
@@ -82,6 +87,44 @@ public class ReleaseCheckerTests
         Assert.Equal(1, code);
         var report = await File.ReadAllTextAsync(Path.Combine(root, "reports", "report.json"));
         Assert.Contains("timeoutSeconds greater than zero", report);
+        Directory.Delete(root, true);
+    }
+
+    [Fact]
+    public async Task BlankUrlIsAConfigurationFailureBeforeAnyRequest()
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        Directory.CreateDirectory(root);
+        var config = Path.Combine(root, "services.json");
+        await File.WriteAllTextAsync(config, """[{"name":"demo","url":"   "}]""");
+        var handler = new FakeHandler(HttpStatusCode.OK);
+        using var client = new HttpClient(handler);
+
+        var code = await ReleaseChecker.RunAsync(config, Path.Combine(root, "reports"), client);
+
+        Assert.Equal(1, code);
+        Assert.Equal(0, handler.RequestCount);
+        var report = await File.ReadAllTextAsync(Path.Combine(root, "reports", "report.json"));
+        Assert.Contains("Service #1 is missing required field 'url'", report);
+        Directory.Delete(root, true);
+    }
+
+    [Fact]
+    public async Task WhitespaceOnlyNameIsAConfigurationFailureBeforeAnyRequest()
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        Directory.CreateDirectory(root);
+        var config = Path.Combine(root, "services.json");
+        await File.WriteAllTextAsync(config, """[{"name":"   ","url":"https://unit.test"}]""");
+        var handler = new FakeHandler(HttpStatusCode.OK);
+        using var client = new HttpClient(handler);
+
+        var code = await ReleaseChecker.RunAsync(config, Path.Combine(root, "reports"), client);
+
+        Assert.Equal(1, code);
+        Assert.Equal(0, handler.RequestCount);
+        var report = await File.ReadAllTextAsync(Path.Combine(root, "reports", "report.json"));
+        Assert.Contains("Service #1 is missing required field 'name'", report);
         Directory.Delete(root, true);
     }
 }
