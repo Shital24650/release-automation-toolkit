@@ -94,6 +94,8 @@ def run_check(config_path: Path, output_dir: Path) -> tuple[list[CheckResult], i
     output_dir.mkdir(parents=True, exist_ok=True)
     log_dir = output_dir.parent / "logs" if output_dir.name == "reports" else output_dir / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
+    # Use UTC for log timestamps so entries are consistent across machines.
+    logging.Formatter.converter = time.gmtime
     logging.basicConfig(
         filename=log_dir / "release-check.log",
         level=logging.INFO,
