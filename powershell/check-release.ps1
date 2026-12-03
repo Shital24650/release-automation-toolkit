@@ -34,22 +34,35 @@ function Invoke-ReleaseHealthCheck {
         if ($null -eq $services -or @($services).Count -eq 0) { throw "Configuration contains no services." }
         $results = @($services | ForEach-Object {
             $service = $_
+
+            # Keep older, minimal entries working with the documented defaults.
+            $timeoutSeconds = 5
+            $timeoutProperty = $service.PSObject.Properties["timeoutSeconds"]
+            if ($null -ne $timeoutProperty) { $timeoutSeconds = [int]$timeoutProperty.Value }
+            if ($timeoutSeconds -le 0) {
+                throw "timeoutSeconds must be greater than zero for service '$($service.name)'."
+            }
+
+            $expectedStatus = 200
+            $statusProperty = $service.PSObject.Properties["expectedStatus"]
+            if ($null -ne $statusProperty) { $expectedStatus = [int]$statusProperty.Value }
+
             $watch = [System.Diagnostics.Stopwatch]::StartNew()
             $actualStatus = $null
             $errorMessage = ""
             try {
                 # SkipHttpErrorCheck preserves HTTP 500 so it can be compared with expectedStatus.
-                $response = Invoke-WebRequest -Uri $service.url -Method Get -TimeoutSec ([int]$service.timeoutSeconds) -SkipHttpErrorCheck -ErrorAction Stop
+                $response = Invoke-WebRequest -Uri $service.url -Method Get -TimeoutSec $timeoutSeconds -SkipHttpErrorCheck -ErrorAction Stop
                 $actualStatus = [int]$response.StatusCode
             }
             catch { $errorMessage = $_.Exception.Message }
             finally { $watch.Stop() }
-            $passed = ($null -ne $actualStatus -and $actualStatus -eq [int]$service.expectedStatus -and [string]::IsNullOrWhiteSpace($errorMessage))
-            if ($null -ne $actualStatus -and $actualStatus -ne [int]$service.expectedStatus) { $errorMessage = "Expected HTTP $($service.expectedStatus), received HTTP $actualStatus." }
+            $passed = ($null -ne $actualStatus -and $actualStatus -eq $expectedStatus -and [string]::IsNullOrWhiteSpace($errorMessage))
+            if ($null -ne $actualStatus -and $actualStatus -ne $expectedStatus) { $errorMessage = "Expected HTTP $expectedStatus, received HTTP $actualStatus." }
             [PSCustomObject]@{
                 name = [string]$service.name
                 url = [string]$service.url
-                expected_status = [int]$service.expectedStatus
+                expected_status = $expectedStatus
                 actual_status = $actualStatus
                 response_time_ms = [math]::Round($watch.Elapsed.TotalMilliseconds, 2)
                 passed = $passed
@@ -58,7 +71,7 @@ function Invoke-ReleaseHealthCheck {
         })
     }
     catch {
-        # Missing or malformed configuration becomes a failed row instead of an unhandled exception.
+        # Missing, malformed, or invalid configuration becomes a failed row.
         $results = @([PSCustomObject]@{
             name = "configuration"; url = $ConfigPath; expected_status = 0
             actual_status = $null; response_time_ms = 0; passed = $false
