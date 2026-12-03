@@ -31,6 +31,18 @@ public static class ReleaseChecker
             if (services is null || services.Count == 0)
                 throw new JsonException("Configuration contains no services.");
 
+            // Validate every entry before making any network request.
+            for (var index = 0; index < services.Count; index++)
+            {
+                var service = services[index];
+                if (service is null || string.IsNullOrWhiteSpace(service.Name))
+                    throw new JsonException($"Service #{index + 1} is missing required field 'name'.");
+                if (string.IsNullOrWhiteSpace(service.Url))
+                    throw new JsonException($"Service #{index + 1} is missing required field 'url'.");
+                if (service.TimeoutSeconds <= 0)
+                    throw new JsonException($"Service #{index + 1} must have timeoutSeconds greater than zero.");
+            }
+
             foreach (var service in services)
             {
                 var timer = Stopwatch.StartNew();
@@ -116,7 +128,8 @@ public static class ReleaseChecker
         return failedCount > 0 ? 1 : 0;
     }
 
-    private static string Csv(string value) => $"\"{value.Replace("\"", "\"\"")}\"";
+    // Null values are written as empty CSV fields instead of causing a second error.
+    private static string Csv(string? value) => $"\"{(value ?? string.Empty).Replace("\"", "\"\"")}\"";
 }
 
 public class Program
