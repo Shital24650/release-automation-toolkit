@@ -1,6 +1,7 @@
 using System.Net;
 using ReleaseCheck;
 using Xunit;
+using System.Text.Json;
 
 public class FakeHandler(HttpStatusCode status) : HttpMessageHandler
 {
@@ -105,7 +106,8 @@ public class ReleaseCheckerTests
         Assert.Equal(1, code);
         Assert.Equal(0, handler.RequestCount);
         var report = await File.ReadAllTextAsync(Path.Combine(root, "reports", "report.json"));
-        Assert.Contains("Service #1 is missing required field 'url'", report);
+        var error = JsonDocument.Parse(report).RootElement.GetProperty("results")[0].GetProperty("error").GetString();
+        Assert.Contains("Service #1 is missing required field 'url'", error);
         Directory.Delete(root, true);
     }
 
@@ -124,7 +126,8 @@ public class ReleaseCheckerTests
         Assert.Equal(1, code);
         Assert.Equal(0, handler.RequestCount);
         var report = await File.ReadAllTextAsync(Path.Combine(root, "reports", "report.json"));
-        Assert.Contains("Service #1 is missing required field 'name'", report);
+        var error = JsonDocument.Parse(report).RootElement.GetProperty("results")[0].GetProperty("error").GetString();
+        Assert.Contains("Service #1 is missing required field 'name'", error);
         Directory.Delete(root, true);
     }
 }
