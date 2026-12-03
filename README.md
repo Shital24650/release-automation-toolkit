@@ -50,7 +50,7 @@ The sample file contains four entries:
 | example-homepage | https://example.com | 200 | Public homepage |
 | invalid-host | https://this-host-does-not-exist.invalid/health | 200 | DNS/connection failure |
 
-Each entry has `name`, `url`, `expectedStatus`, and `timeoutSeconds`. The invalid domain is intentional and demonstrates a failed connection. Use only endpoints you are authorized to check.
+Each entry must include `name` and `url`. If omitted, `expectedStatus` defaults to `200` and `timeoutSeconds` defaults to `5`. A timeout of zero or less is rejected as a configuration error. The invalid domain is intentional and demonstrates a failed connection. Use only endpoints you are authorized to check.
 
 ## Requirements
 
