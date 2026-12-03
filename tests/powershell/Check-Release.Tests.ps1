@@ -1,7 +1,9 @@
 # HTTP calls are mocked, so these tests never use the public internet.
-. "$PSScriptRoot/../../powershell/check-release.ps1"
-
 Describe "Invoke-ReleaseHealthCheck" {
+    BeforeAll {
+        # Pester 5 runs test blocks in an isolated scope; load the function in that scope.
+        . (Join-Path $PSScriptRoot "../../powershell/check-release.ps1")
+    }
     BeforeEach {
         $script:tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
         New-Item -ItemType Directory -Path $script:tempRoot | Out-Null
