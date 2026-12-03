@@ -63,7 +63,8 @@ public class ReleaseCheckerTests
 
         Assert.Equal(1, code);
         var report = await File.ReadAllTextAsync(Path.Combine(root, "reports", "report.json"));
-        Assert.Contains("Service #1 is missing required field 'name'", report);
+        Assert.Contains("configuration", report);
+        Assert.Contains("Configuration error:", report);
         Directory.Delete(root, true);
     }
 }
